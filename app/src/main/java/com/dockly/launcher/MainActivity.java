@@ -720,12 +720,20 @@ public class MainActivity extends Activity {
     }
 
     /** Cuando la ficha recibe el foco, el fondo ambiental cambia según la app (pkg == null: lo apaga). */
+    String ambPkg; int ambColor;
+
     void trackFocus(View v, final String pkg, final int color) {
         final View.OnFocusChangeListener old = v.getOnFocusChangeListener();
         v.setOnFocusChangeListener((view, f) -> {
             if (old != null) old.onFocusChange(view, f);
-            if (f && ambient != null) { if (pkg == null) ambient.clear(); else ambient.focus(pkg, color); }
+            if (f && ambient != null) { ambPkg = pkg; ambColor = color; if (pkg == null) ambient.clear(); else ambient.focus(pkg, color); }
         });
+    }
+
+    /** Vuelve a pintar el fondo de la ficha enfocada (tras asignar o quitar fondos). */
+    void refreshAmbient() {
+        if (ambient == null) return;
+        if (ambPkg == null) ambient.clear(); else ambient.focus(ambPkg, ambColor);
     }
 
     // ---------- clave de TMDB (la pone el propio usuario) ----------
@@ -1000,7 +1008,7 @@ public class MainActivity extends Activity {
             Arrays.sort(all, (x, y) -> Long.compare(x.lastModified(), y.lastModified()));
             for (int i = 0; i < all.length - Ambient.MAX_OWN; i++) all[i].delete();
         }
-        if (ambient != null) ambient.clear();
+        refreshAmbient();
         Toast.makeText(this, saved + Tr.t(" fondo(s) guardados"), Toast.LENGTH_SHORT).show();
     }
 
@@ -1106,7 +1114,7 @@ public class MainActivity extends Activity {
         }
         names.add(Tr.t("Asignar fondo…")); acts.add(() -> pickAppBg(pkg));
         if (!Ambient.ownBgs(this, pkg).isEmpty()) {
-            names.add(Tr.t("Quitar fondos de esta app")); acts.add(() -> { clearAppBg(pkg); if (ambient != null) ambient.clear(); });
+            names.add(Tr.t("Quitar fondos de esta app")); acts.add(() -> { clearAppBg(pkg); refreshAmbient(); });
         }
         if (!pkg.equals(getPackageName())) {
             names.add(Tr.t("Eliminar / borrar datos…"));
