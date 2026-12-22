@@ -105,9 +105,9 @@ final class GlassDialog {
         final TextView b = text(label, 17, Color.WHITE, true);
         b.setPadding(dp(24), dp(11), dp(24), dp(11));
         b.setGravity(Gravity.CENTER);
-        b.setFocusable(true); b.setClickable(true); Pointer.hover(b); b.setDefaultFocusHighlightEnabled(false);
+        b.setFocusable(true); b.setClickable(true); Pointer.hover(b); Pointer.noHighlight(b);
         b.setBackground(new MainActivity.Glass(dp(14), dp(1.2f), 0x22FFFFFF, 0x10FFFFFF, false));
-        b.setDefaultFocusHighlightEnabled(false);
+        Pointer.noHighlight(b);
         b.setOnFocusChangeListener((v, f) -> v.setBackground(f
                 ? new MainActivity.Glass(dp(14), dp(2.5f), 0x30FFFFFF, 0x18FFFFFF, true)
                 : new MainActivity.Glass(dp(14), dp(1.2f), 0x22FFFFFF, 0x10FFFFFF, false)));

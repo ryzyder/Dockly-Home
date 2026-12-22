@@ -109,7 +109,7 @@ final class ImagePicker {
                     TextView row = text(a, e.getKey() + "   (" + e.getValue().size() + ")", 18, Color.WHITE, true);
                     row.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (14 * d));
                     row.setFocusable(true); row.setClickable(true);
-                    row.setDefaultFocusHighlightEnabled(false);
+                    Pointer.noHighlight(row);
                     row.setBackground(rr(0x22FFFFFF, 0, d));
                     row.setOnFocusChangeListener((v, f) -> v.setBackground(f ? rr(0x55FFFFFF, 0xFFFFFFFF, d) : rr(0x22FFFFFF, 0, d)));
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -164,7 +164,7 @@ final class ImagePicker {
             final Img im = imgs.get(i);
             final FrameLayout cell = new FrameLayout(a);
             cell.setFocusable(true); cell.setClickable(true);
-            cell.setDefaultFocusHighlightEnabled(false);
+            Pointer.noHighlight(cell);
             final ImageView iv = new ImageView(a);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setBackgroundColor(0xFF1F2A44);
@@ -282,7 +282,7 @@ final class ImagePicker {
         t.setGravity(Gravity.CENTER);
         t.setPadding((int) (26 * d), (int) (10 * d), (int) (26 * d), (int) (10 * d));
         t.setFocusable(true); t.setClickable(true);
-        t.setDefaultFocusHighlightEnabled(false);
+        Pointer.noHighlight(t);
         t.setBackground(rr(0x33FFFFFF, 0x55FFFFFF, d));
         t.setOnFocusChangeListener((v, f) -> v.setBackground(f ? rr(0x66FFFFFF, 0xFFFFFFFF, d) : rr(0x33FFFFFF, 0x55FFFFFF, d)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);

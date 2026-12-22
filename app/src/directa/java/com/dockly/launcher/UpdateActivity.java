@@ -112,7 +112,7 @@ public class UpdateActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(Tr.t("Nueva versión ") + tag)
             .setMessage(Tr.t("Instalada: ") + cur + (n.isEmpty() ? "" : "\n\n" + n))
             .setPositiveButton(Tr.t("Actualizar "), (d, w) -> {
-                if (!getPackageManager().canRequestPackageInstalls()) {
+                if (android.os.Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
                     Toast.makeText(this, Tr.t("Permite instalar apps desde «Dockly Home» y vuelve a intentarlo"), Toast.LENGTH_LONG).show();
                     startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
                     finish();

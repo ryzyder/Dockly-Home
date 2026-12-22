@@ -439,9 +439,9 @@ public class MainActivity extends Activity {
         card.addView(lb, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         card.setForeground(new Glass(dp(12), dp(1.2f), 0x00FFFFFF, 0x00FFFFFF, false));
         t.addView(card, new LinearLayout.LayoutParams(dp(TW), dp(TH)));
-        t.setDefaultFocusHighlightEnabled(false);
+        Pointer.noHighlight(t);
 
-        t.setDefaultFocusHighlightEnabled(false);
+        Pointer.noHighlight(t);
         t.setOnFocusChangeListener((v, f) -> {
             Glass.pop(v, f, 1.2f);
             lb.animate().alpha(f ? 1f : 0f).setDuration(150).start();
@@ -603,11 +603,11 @@ public class MainActivity extends Activity {
         card.addView(iv, new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
         card.setForeground(new Glass(dp(R), dp(1.2f), 0x00FFFFFF, 0x00FFFFFF, false));
         card.setFocusable(true); card.setClickable(true); Pointer.hover(card);
-        card.setDefaultFocusHighlightEnabled(false);
+        Pointer.noHighlight(card);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(34));
         lp.rightMargin = dp(12);
         card.setLayoutParams(lp);
-        card.setDefaultFocusHighlightEnabled(false);
+        Pointer.noHighlight(card);
         card.setOnFocusChangeListener((v, f) -> {
             card.setForeground(f ? new Glass(dp(R), dp(2.5f), 0x00FFFFFF, 0x00FFFFFF, true)
                                  : new Glass(dp(R), dp(1.2f), 0x00FFFFFF, 0x00FFFFFF, false));
@@ -1061,8 +1061,8 @@ public class MainActivity extends Activity {
             final int idx = i;
             TextView r = text(items[i], 18, Color.WHITE, true);
             r.setPadding(dp(16), dp(12), dp(16), dp(12));
-            r.setFocusable(true); r.setClickable(true); Pointer.hover(r); r.setDefaultFocusHighlightEnabled(false);
-            r.setDefaultFocusHighlightEnabled(false);
+            r.setFocusable(true); r.setClickable(true); Pointer.hover(r); Pointer.noHighlight(r);
+            Pointer.noHighlight(r);
             r.setOnFocusChangeListener((v, f) -> {
                 v.setBackground(f ? new Glass(dp(14), dp(2.5f), 0x30FFFFFF, 0x18FFFFFF, true) : null);
                 if (f) v.requestRectangleOnScreen(new android.graphics.Rect(0, 0, v.getWidth(), v.getHeight()), false);
@@ -1375,7 +1375,7 @@ public class MainActivity extends Activity {
             tv.setPadding(dp(18), dp(12), dp(18), dp(12));
             tv.setFocusable(true); tv.setClickable(true); Pointer.hover(tv);
             tv.setBackground(i == pcSel ? new Glass(dp(14), dp(1f), 0x22FFFFFF, 0x10FFFFFF, false) : null);
-            tv.setDefaultFocusHighlightEnabled(false);
+            Pointer.noHighlight(tv);
             tv.setOnFocusChangeListener((v, f) -> {
                 if (f) v.requestRectangleOnScreen(new android.graphics.Rect(0, 0, v.getWidth(), v.getHeight()), false);
                 if (f && panelRebuilding) v.setBackground(new Glass(dp(14), dp(2.5f), 0x30FFFFFF, 0x18FFFFFF, true));
@@ -1448,7 +1448,7 @@ public class MainActivity extends Activity {
                 row.addView(vt);
             }
             row.setFocusable(true); row.setClickable(true); Pointer.hover(row);
-            row.setDefaultFocusHighlightEnabled(false);
+            Pointer.noHighlight(row);
             row.setOnFocusChangeListener((v, f) -> {
                 if (f) v.requestRectangleOnScreen(new android.graphics.Rect(0, -dp(24), v.getWidth(), v.getHeight() + dp(24)), false);
                 v.setBackground(f ? new Glass(dp(14), dp(2.5f), 0x30FFFFFF, 0x18FFFFFF, true) : null);
