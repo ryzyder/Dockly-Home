@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Solo versión directa (GitHub): autoactualización. Google Play no la permite. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application>
+        <activity android:name=".UpdateActivity" android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
+    </application>
+</manifest>
