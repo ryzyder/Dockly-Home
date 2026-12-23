@@ -190,7 +190,7 @@ final class Vista {
     }
     int columns(){
         int scale=a.prefs.getInt("uiScale",0);
-        int fallback=scale==0?6:Math.round((a.rootW/a.d-138)/175f);
+        int fallback=scale==0?5:Math.round((a.rootW/a.d-138)/175f);
         return Math.max(5,Math.min(7,a.prefs.getInt("columns",fallback)));
     }
     Drawable sheet(){

@@ -213,8 +213,44 @@ public class MainActivity extends Activity {
     /** Escala local de los controles. Las columnas del inicio se eligen por separado. */
     static final int[] UI_SCALES = {0, 100, 125, 150, 175};
 
+    /** true cuando el almacenamiento del usuario ya esta disponible (siempre true antes de Android 7). */
+    static boolean userUnlocked(android.content.Context c) {
+        android.os.UserManager um = (android.os.UserManager) c.getSystemService(android.content.Context.USER_SERVICE);
+        return um == null || um.isUserUnlocked();
+    }
+
+    boolean ready = false, attachedLocked = false, resumed = false;
+    android.content.BroadcastReceiver unlockRcv;
+    Bundle pendingState;
+
+    /** Pantalla minima mientras el usuario esta bloqueado: solo fondo del APK (degradado) y reloj. No lee nada del disco. */
+    private void showLocked() {
+        float dn = getResources().getDisplayMetrics().density;
+        FrameLayout r = new FrameLayout(this);
+        r.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{0xFF16305a, 0xFF09111e}));
+        android.widget.TextClock clk = new android.widget.TextClock(this);
+        clk.setFormat24Hour("HH:mm"); clk.setFormat12Hour("h:mm");
+        clk.setTextColor(0xFFFFFFFF); clk.setTextSize(64);
+        r.addView(clk, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        TextView t = new TextView(this);
+        t.setText("Dockly Home"); t.setTextColor(0x88FFFFFF); t.setTextSize(20);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = Math.round(40 * dn);
+        r.addView(t, lp);
+        setContentView(r);
+    }
+
+    private void onUserUnlocked() {
+        if (ready || isDestroyed()) return;
+        if (unlockRcv != null) { try { unregisterReceiver(unlockRcv); } catch (RuntimeException ignored) { } unlockRcv = null; }
+        initFull(pendingState);
+    }
+
     @Override protected void attachBaseContext(android.content.Context base) {
-        int sc = base.getSharedPreferences("launcher", MODE_PRIVATE).getInt("uiScale", 0);
+        // Direct Boot: con el usuario bloqueado no se abre ningun almacenamiento credential-protected.
+        attachedLocked = !userUnlocked(base);
+        int sc = attachedLocked ? 0 : base.getSharedPreferences("launcher", MODE_PRIVATE).getInt("uiScale", 0);
         android.content.res.Configuration c = new android.content.res.Configuration(base.getResources().getConfiguration());
         int sys = c.densityDpi;
         android.util.DisplayMetrics dm = base.getResources().getDisplayMetrics();
@@ -227,6 +263,25 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         registerBackCallback();
         super.onCreate(b);
+        pendingState = b;
+        if (userUnlocked(this)) { initFull(b); return; }
+        showLocked();
+        unlockRcv = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(android.content.Context c, Intent i) { onUserUnlocked(); }
+        };
+        android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_USER_UNLOCKED);
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(unlockRcv, f, RECEIVER_NOT_EXPORTED);
+        else registerReceiver(unlockRcv, f);
+        if (userUnlocked(this)) onUserUnlocked();   // pudo desbloquearse entre la comprobacion y el registro
+    }
+
+    /** Todo lo que lee ajustes, disco o la lista de apps. Solo se ejecuta con el usuario desbloqueado, una vez. */
+    private void initFull(Bundle b) {
+        if (attachedLocked && getSharedPreferences("launcher", MODE_PRIVATE).getInt("uiScale", 0) != 0) {
+            // la escala manual no se pudo aplicar al arrancar bloqueado: se recrea una vez para respetarla
+            ready = false; attachedLocked = false; recreate(); return;
+        }
+        ready = true;
         d = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
         Glass.init(prefs);
@@ -316,6 +371,7 @@ public class MainActivity extends Activity {
             }
         });
         hideBars();
+        if (resumed) h.post(() -> { if (resumed) onResume(); });   // desbloqueo con la pantalla ya al frente
 
         if (!autoDone) {
             autoDone = true;
@@ -1586,21 +1642,23 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
-        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) onUserInput();
+        if (ready && e.getAction() == android.view.KeyEvent.ACTION_DOWN) onUserInput();
         return super.dispatchKeyEvent(e);
     }
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
-        if (e.getAction() == MotionEvent.ACTION_DOWN) onUserInput();
+        if (ready && e.getAction() == MotionEvent.ACTION_DOWN) onUserInput();
         return super.dispatchTouchEvent(e);
     }
     /** Mouse / air mouse: mover el puntero o girar la rueda también cancela la cuenta atrás. */
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
         int a = e.getActionMasked();
-        if (a == MotionEvent.ACTION_HOVER_MOVE || a == MotionEvent.ACTION_SCROLL) onUserInput();
+        if (ready && a == MotionEvent.ACTION_HOVER_MOVE || a == MotionEvent.ACTION_SCROLL) onUserInput();
         return super.dispatchGenericMotionEvent(e);
     }
 
     @Override protected void onResume() {
+        resumed = true;
+        if (!ready) { super.onResume(); return; }
         if (BuildConfig.NAV_OVERLAY && prefs.getBoolean("navFloat", false)) enableNavService();
         super.onResume();
         if (panelDlg != null && panelDlg.isShowing()) refreshPanel(-1);
@@ -1623,6 +1681,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        resumed = false;
+        if (!ready) return;
         ambient.pause();
         if(rootView.getBackground() instanceof Landscape)((Landscape)rootView.getBackground()).pause();
         if(panelRoot!=null && panelRoot.getBackground() instanceof Landscape)((Landscape)panelRoot.getBackground()).pause();
@@ -1631,11 +1691,13 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy(){
+        if (unlockRcv != null) { try { unregisterReceiver(unlockRcv); } catch (RuntimeException ignored) { } unlockRcv = null; }
         h.removeCallbacksAndMessages(null);
-        ambient.dispose();
+        if (ambient != null) ambient.dispose();
         super.onDestroy();
     }
     void handleBack() {
+        if (!ready) return;
         if(!kioskLocked()){
             if(vista.control.hasFocus() && vista.last!=null && vista.last.isAttachedToWindow()){vista.last.requestFocus();return;}
             if(sv.getScrollY()>0 && dockRow.getChildCount()>0){dockRow.getChildAt(0).requestFocus();sv.smoothScrollTo(0,0);return;}
