@@ -208,6 +208,22 @@ public class MainActivity extends Activity {
     int dp(int v) { return Math.round(v * d); }
     float dp(float v) { return v * d; }
 
+    /** Tamaño de la interfaz: escala la densidad solo de esta app (fichas, texto y diálogos a la vez).
+     *  0 = automático (apunta a ~960 dp de ancho: unas 5 fichas por fila aunque el sistema esté en 160 dpi);
+     *  si no, porcentaje sobre la densidad del sistema. */
+    static final int[] UI_SCALES = {0, 100, 125, 150, 175};
+
+    @Override protected void attachBaseContext(android.content.Context base) {
+        int sc = base.getSharedPreferences("launcher", MODE_PRIVATE).getInt("uiScale", 0);
+        android.content.res.Configuration c = new android.content.res.Configuration(base.getResources().getConfiguration());
+        int sys = c.densityDpi;
+        android.util.DisplayMetrics dm = base.getResources().getDisplayMetrics();
+        int longSide = Math.max(dm.widthPixels, dm.heightPixels);
+        int target = sc == 0 ? Math.max(sys, Math.round(longSide / 6f)) : Math.round(sys * sc / 100f);
+        c.densityDpi = Math.max(120, Math.min(480, target));
+        super.attachBaseContext(base.createConfigurationContext(c));
+    }
+
     @Override protected void onCreate(Bundle b) {
         registerBackCallback();
         super.onCreate(b);
@@ -1243,6 +1259,14 @@ public class MainActivity extends Activity {
         look.add(new Row(Tr.t("Estilo de cristal"), Tr.t("Simple = más rápido en equipos lentos; Intenso = más brillo y relieve"),
             () -> gl == 0 ? Tr.t("simple") : gl == 1 ? "normal" : Tr.t("intenso"),
             () -> { prefs.edit().putInt("glass", (gl + 1) % 3).apply(); Glass.init(prefs); recreate(); }, false));
+        final int us = prefs.getInt("uiScale", 0);
+        look.add(new Row(Tr.t("Tamaño de la interfaz"), Tr.t("Más grande = menos fichas por fila. Automático ajusta a unas 5 por fila"),
+            () -> us == 0 ? Tr.t("automático") : us + " %",
+            () -> {
+                int i = 0; for (int k = 0; k < UI_SCALES.length; k++) if (UI_SCALES[k] == us) i = k;
+                prefs.edit().putInt("uiScale", UI_SCALES[(i + 1) % UI_SCALES.length]).apply();
+                recreate();
+            }, false));
         addCat(Tr.t("Apariencia"), look);
 
         List<Row> amb = new ArrayList<>();
@@ -1326,8 +1350,8 @@ public class MainActivity extends Activity {
         if (navServiceEnabled() || enableNavService()) { prefs.edit().putBoolean("navFloat", true).apply(); optionsMenu(); return; }
         new AlertDialog.Builder(this).setTitle(Tr.t("Botones flotantes"))
             .setMessage(Tr.t("Para equipos sin botones de Atrás e Inicio. Activa el servicio de accesibilidad «Dockly Home» y verás un punto en el borde derecho; tócalo o desliza desde el borde derecho o inferior para abrir los botones. No lee ni guarda lo que hay en pantalla.")
-                + "\n\n" + Tr.t("Si Accesibilidad no se abre en tu equipo, da este permiso una vez por adb y vuelve a pulsar la opción:")
-                + "\nadb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS")
+                + "\n\n" + Tr.t("Si Accesibilidad no se abre en tu equipo, o el sistema cierra el servicio al abrir otras apps, ejecuta esto una vez por adb y vuelve a pulsar la opción:")
+                + "\nadb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS\nadb shell settings put system background_services_limit_count 5")
             .setPositiveButton(Tr.t("Continuar"), (dd, w) -> {
                 prefs.edit().putBoolean("navFloat", true).apply();
                 try { start(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception ignored) { }
