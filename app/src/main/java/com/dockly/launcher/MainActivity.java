@@ -296,6 +296,9 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, -1);
         sp.topMargin = 0; sp.bottomMargin = 0;
         root.addView(sv, sp);
+        // el ScrollView ocupa toda la pantalla y se añade después de la barra: sin esto tapa los botones
+        // de arriba y se comía el toque con el dedo (con el mando sí funcionaba). Z sin reordenar vistas.
+        topBar.setTranslationZ(dp(4));
 
         sv.setOnScrollChangeListener((v, x, y, ox, oy) -> {
             // la barra superior se desvanece cuando el marco de cristal sube hacia ella
