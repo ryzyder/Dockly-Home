@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
     LinearLayout appsRow, sysRow;
     TextView notice;
     Runnable relaunch;                 // vigilante: reabre la app de inicio
-    View kioskView, netDot;
+    View kioskView;
     boolean unlocked = false, askingDefault = false;
     int backTaps = 0; long lastBack = 0;
     String coverPkg;
@@ -56,6 +56,8 @@ public class MainActivity extends Activity {
     LinearLayout content, topBar;
     FrameLayout rootView;
     Ambient ambient;
+    Vista vista;
+    String restorePkg;
 
 
     /** Cristal estilo iOS: relleno translúcido, borde de luz degradado y brillo superior. */
@@ -208,9 +210,7 @@ public class MainActivity extends Activity {
     int dp(int v) { return Math.round(v * d); }
     float dp(float v) { return v * d; }
 
-    /** Tamaño de la interfaz: escala la densidad solo de esta app (fichas, texto y diálogos a la vez).
-     *  0 = automático (apunta a ~960 dp de ancho: unas 5 fichas por fila aunque el sistema esté en 160 dpi);
-     *  si no, porcentaje sobre la densidad del sistema. */
+    /** Escala local de los controles. Las columnas del inicio se eligen por separado. */
     static final int[] UI_SCALES = {0, 100, 125, 150, 175};
 
     @Override protected void attachBaseContext(android.content.Context base) {
@@ -230,6 +230,8 @@ public class MainActivity extends Activity {
         d = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
         Glass.init(prefs);
+        vista=new Vista(this);
+        restorePkg=b==null?null:b.getString("lastApp");
         uses = getSharedPreferences("uses", MODE_PRIVATE);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
@@ -238,38 +240,12 @@ public class MainActivity extends Activity {
         ambient = new Ambient(this, prefs);
         root.addView(ambient.view(), new FrameLayout.LayoutParams(-1, -1));
 
-        // barra superior (arriba a la derecha): ajustes de Dockly, ajustes de Android, Wi-Fi y hora
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setClipChildren(false); top.setClipToPadding(false);
-        top.setPadding(dp(8), dp(8), dp(8), dp(8));
-        View wb = topButton("wifi", 0xFF0A84C6, () -> start(new Intent(Settings.ACTION_WIFI_SETTINGS)));
-        netDot = new View(this);
-        FrameLayout.LayoutParams ndp = new FrameLayout.LayoutParams(dp(9), dp(9), Gravity.TOP | Gravity.RIGHT);
-        ndp.topMargin = dp(3); ndp.rightMargin = dp(3);
-        ((FrameLayout) wb).addView(netDot, ndp);
-        top.addView(topButton("opts", 0xFF6A5ACD, this::optionsMenu));
-        top.addView(topButton("\u2699", 0xFF5A6B85, () -> start(new Intent(Settings.ACTION_SETTINGS))));
-        top.addView(wb);
-        TextClock clk = new TextClock(this);
-        clk.setFormat24Hour("HH:mm"); clk.setFormat12Hour("h:mm");
-        clk.setTextColor(Color.WHITE); clk.setTextSize(16); clk.setTypeface(Typeface.DEFAULT_BOLD);
-        clk.setPadding(dp(16), dp(6), dp(16), dp(6));
-        clk.setBackground(new Glass(dp(40), dp(1.2f), 0x40FFFFFF, 0x18FFFFFF, false));
-        top.addView(clk);
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
-        cp.topMargin = dp(20); cp.rightMargin = dp(44);
-        root.addView(top, cp);
-        topBar = top;
-        for (int i = 0; i < top.getChildCount(); i++) trackFocus(top.getChildAt(i), null, 0);
-
         notice = text("", 16, 0xFFFFD27F, true);
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
-        np.topMargin = dp(32); np.leftMargin = dp(48);
+        np.topMargin = vista.px(172); np.leftMargin = vista.px(62);
         root.addView(notice, np);
 
-        // zona inferior: banda translúcida (apps) y segunda fila asomando (sistema)
+        // La primera fila queda en el dock. Abajo se accede al resto.
         sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         sv.setClipToPadding(false); sv.setClipChildren(false);
@@ -278,25 +254,27 @@ public class MainActivity extends Activity {
         content = col;
         col.setOrientation(LinearLayout.VERTICAL);
         col.setClipChildren(false); col.setClipToPadding(false);
-        col.setPadding(dp(12), dp(0), dp(12), dp(56));
+        col.setPadding(0,0,0,vista.px(70));
         sv.addView(col);
 
         spacer = new View(this);
         col.addView(spacer, new LinearLayout.LayoutParams(-1, 0));
+        vista.caption(col);
         // banda de cristal: solo la primera fila (como tvOS)
         dockRow = new LinearLayout(this);
-        dockRow.setBackground(new Glass(dp(26), dp(1.2f), 0x2AB4D2FF, 0x0C9BBCFF, false));
+        dockRow.setBackground(vista.tray());
         dockRow.setClipChildren(false); dockRow.setClipToPadding(false);
-        dockRow.setPadding(dp(26), dp(26), dp(26), dp(26));
+        int pad=vista.px(21);
+        dockRow.setPadding(pad,pad,pad,pad);
         dockRow.setGravity(Gravity.CENTER_HORIZONTAL);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
-        dlp.leftMargin = dp(40); dlp.rightMargin = dp(40);
+        dlp.leftMargin=dlp.rightMargin=vista.px(vista.style==1?122:48);
         col.addView(dockRow, dlp);
         // resto de filas: sin panel, aparecen al deslizar hacia abajo
         appsRow = new LinearLayout(this);
         appsRow.setOrientation(LinearLayout.VERTICAL);
         appsRow.setClipChildren(false); appsRow.setClipToPadding(false);
-        appsRow.setPadding(dp(66), dp(26), dp(0), dp(0));
+        appsRow.setPadding(dlp.leftMargin+pad,vista.px(vista.style==2?6:82),0,0);
         col.addView(appsRow, new LinearLayout.LayoutParams(-1, -2));
 
         HorizontalScrollView hs2 = new HorizontalScrollView(this);
@@ -312,19 +290,18 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, -1);
         sp.topMargin = 0; sp.bottomMargin = 0;
         root.addView(sv, sp);
-        // el ScrollView ocupa toda la pantalla y se añade después de la barra: sin esto tapa los botones
-        // de arriba y se comía el toque con el dedo (con el mando sí funcionaba). Z sin reordenar vistas.
-        topBar.setTranslationZ(dp(4));
+        vista.header(root);
 
         sv.setOnScrollChangeListener((v, x, y, ox, oy) -> {
             // la barra superior se desvanece cuando el marco de cristal sube hacia ella
             float dockTop = dockRow.getTop() - y;
-            float a = Math.max(0f, Math.min(1f, (dockTop - dp(40)) / dp(60)));
+            float a = Math.max(0f, Math.min(1f, (dockTop - vista.px(158)) / (float)vista.px(90)));
             topBar.setAlpha(a);
+            if(!kioskLocked())topBar.setVisibility(a==0f?View.INVISIBLE:View.VISIBLE);
         });
         kioskView = new FrameLayout(this);
-        kioskView.setBackground(makeBackdrop());
-        ((FrameLayout) kioskView).addView(text("Dockly", 26, 0x66FFFFFF, true), new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        kioskView.setBackgroundColor(0xff09111e);
+        ((FrameLayout) kioskView).addView(text("Dockly Home", 26, 0x66FFFFFF, true), new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         kioskView.setVisibility(View.GONE);
         root.addView(kioskView, new FrameLayout.LayoutParams(-1, -1));
         rootView = root;
@@ -363,7 +340,7 @@ public class MainActivity extends Activity {
     // ---------- tiles ----------
     int TW = 150, TH = 100;   // se recalculan según el tamaño de la pantalla
     int lastW = -1, lastH = -1;
-    static final int TARGET_TILE_DP = 150, GAP_DP = 16;
+    int GAP_DP=16;
 
     int dominant(Drawable ic) {
         try {
@@ -396,12 +373,12 @@ public class MainActivity extends Activity {
 
         FrameLayout card = new FrameLayout(this);
         GradientDrawable cbg = new GradientDrawable();
-        cbg.setCornerRadius(dp(12)); cbg.setColor(color);
+        cbg.setCornerRadius(vista.px(16)); cbg.setColor(color);
         card.setBackground(cbg);
         card.setClipToOutline(true);
         card.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View v, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(12));
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), vista.px(16));
             }
         });
         ImageView iv = new ImageView(this);
@@ -435,7 +412,7 @@ public class MainActivity extends Activity {
                 card.addView(iv, new FrameLayout.LayoutParams(dp(TH * 9 / 10), dp(TH * 9 / 10), Gravity.CENTER));
             } else {
                 iv.setImageDrawable(icon);
-                int sz = dp(TH * 6 / 10);
+                int sz = dp(TH * 7 / 10);
                 card.addView(iv, new FrameLayout.LayoutParams(sz, sz, Gravity.CENTER));
             }
         }
@@ -448,22 +425,13 @@ public class MainActivity extends Activity {
             bp.topMargin = dp(6); bp.rightMargin = dp(6);
             card.addView(b, bp);
         }
-        TextView lb = text(label, 13, Color.WHITE, true);
-        lb.setGravity(Gravity.CENTER); lb.setSingleLine(true);
-        lb.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        lb.setPadding(dp(8), dp(14), dp(8), dp(8));
-        lb.setShadowLayer(dp(3), 0, dp(1), Color.BLACK);
-        lb.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0xCC000000}));
-        lb.setAlpha(0f);
-        card.addView(lb, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-        card.setForeground(new Glass(dp(12), dp(1.2f), 0x00FFFFFF, 0x00FFFFFF, false));
+        t.setContentDescription(label);
+        card.setForeground(vista.rim(false));
         t.addView(card, new LinearLayout.LayoutParams(dp(TW), dp(TH)));
         Pointer.noHighlight(t);
-
-        Pointer.noHighlight(t);
         t.setOnFocusChangeListener((v, f) -> {
-            Glass.pop(v, f, 1.2f);
-            lb.animate().alpha(f ? 1f : 0f).setDuration(150).start();
+            Glass.pop(v,f,1.065f);
+            if(f)vista.selected(v,label);
             if (f) {
                 if (Integer.valueOf(0).equals(v.getTag())) sv.smoothScrollTo(0, 0);
                 else {   // muestra la ficha ampliada completa, con margen arriba y abajo
@@ -474,7 +442,7 @@ public class MainActivity extends Activity {
                     sv.requestChildRectangleOnScreen(content, r, false);
                 }
             }
-            card.setForeground(f ? new Glass(dp(12), dp(2.5f), 0x00FFFFFF, 0x00FFFFFF, true) : new Glass(dp(12), dp(1.2f), 0x00FFFFFF, 0x00FFFFFF, false));
+            card.setForeground(vista.rim(f));
         });
         t.setOnClickListener(v -> click.run());
         if (longClick != null) t.setOnLongClickListener(v -> { longClick.run(); return true; });
@@ -504,9 +472,9 @@ public class MainActivity extends Activity {
                 if (wifi) {
                     p.setStyle(android.graphics.Paint.Style.STROKE);
                     p.setStrokeWidth(Math.max(2f, r.width() * 0.09f)); p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-                    float cx = r.centerX(), cy = r.centerY() + r.height() * 0.28f;
+                    float cx = r.centerX(), cy = r.centerY() + r.height() * 0.25f;
                     for (int i = 1; i <= 3; i++) {
-                        float rad = r.width() * 0.19f * i;
+                        float rad = r.width() * 0.172f * i;
                         c.drawArc(new android.graphics.RectF(cx - rad, cy - rad, cx + rad, cy + rad), -135, 90, false, p);
                     }
                     p.setStyle(android.graphics.Paint.Style.FILL);
@@ -599,55 +567,26 @@ public class MainActivity extends Activity {
                 }
             }
             @Override public void setAlpha(int a) { }
-            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+            @Override public void setColorFilter(android.graphics.ColorFilter f) { p.setColorFilter(f);invalidateSelf(); }
             @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
         };
     }
 
-    View topButton(String glyphKey, int color, Runnable click) {
-        final int R = 10;                       // misma lógica que las fichas: esquinas rectas suaves
-        FrameLayout card = new FrameLayout(this);
-        int dark = Color.argb(255, (int) (Color.red(color) * 0.55f), (int) (Color.green(color) * 0.55f), (int) (Color.blue(color) * 0.55f));
-        GradientDrawable gd = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{color, dark});
-        gd.setCornerRadius(dp(R));
-        card.setBackground(gd);
-        card.setClipToOutline(true);
-        card.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View v, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(R));
-            }
-        });
-        ImageView iv = new ImageView(this);
-        iv.setImageDrawable(glyph(glyphKey));
-        card.addView(iv, new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
-        card.setForeground(new Glass(dp(R), dp(1.2f), 0x00FFFFFF, 0x00FFFFFF, false));
-        card.setFocusable(true); card.setClickable(true); Pointer.hover(card);
-        Pointer.noHighlight(card);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(34));
-        lp.rightMargin = dp(12);
-        card.setLayoutParams(lp);
-        Pointer.noHighlight(card);
-        card.setOnFocusChangeListener((v, f) -> {
-            card.setForeground(f ? new Glass(dp(R), dp(2.5f), 0x00FFFFFF, 0x00FFFFFF, true)
-                                 : new Glass(dp(R), dp(1.2f), 0x00FFFFFF, 0x00FFFFFF, false));
-            Glass.pop(v, f, 1.2f);
-            if (f) sv.smoothScrollTo(0, 0);
-        });
-        card.setOnClickListener(v -> click.run());
-        return card;
+    @Override protected void onSaveInstanceState(Bundle out) {
+        out.putString("lastApp",ambPkg);
+        super.onSaveInstanceState(out);
     }
 
-    /** Calcula columnas y tamaño de ficha para llenar el ancho disponible. Devuelve columnas. */
     int computeGrid() {
-        int widthDp = Math.round(rootW / d);
-        int avail = widthDp - 2 * (12 + 40) - 2 * 26;                       // márgenes de la banda
-        int cols = Math.max(2, Math.round((float) (avail + GAP_DP) / (TARGET_TILE_DP + GAP_DP)));
-        TW = Math.max(90, (avail - (cols - 1) * GAP_DP) / cols);
-        TH = TW * 9 / 16;                                    // formato TV 16:9 (banner 320x180)
-        if (spacer != null && rootH > 0) {
-            int sp = Math.max(0, rootH - dp(TH + 52 + 70 + 16));   // banda abajo, 2.ª fila asoma
-            ViewGroup.LayoutParams lp = spacer.getLayoutParams();
-            if (lp.height != sp) { lp.height = sp; spacer.setLayoutParams(lp); }
+        int cols=vista.columns();
+        GAP_DP=Math.round(vista.px(18)/d);
+        int avail=rootW-2*(vista.px(vista.style==1?122:48)+vista.px(21));
+        TW=Math.max(1,(int)Math.floor((avail-(cols-1)*dp(GAP_DP))/(cols*d)));
+        TH=TW*9/16;
+        if(spacer!=null && rootH>0){
+            int top=vista.style==2?vista.px(186):rootH-dp(TH)-vista.px(177);
+            ViewGroup.LayoutParams lp=spacer.getLayoutParams();
+            if(lp.height!=top){lp.height=top;spacer.setLayoutParams(lp);}
         }
         return cols;
     }
@@ -700,9 +639,11 @@ public class MainActivity extends Activity {
         lastOrder = sig.toString();
         String def = prefs.getString("auto", null);
         appsRow.removeAllViews(); dockRow.removeAllViews();
+        vista.last=null;vista.label.setText("");vista.count.setText("");
         int cols = computeGrid();
         LinearLayout cur = null;
         int idx = 0;
+        View selected=null;
         for (ResolveInfo r : apps) {
             if (idx % cols == 0) {
                 if (idx == 0) cur = dockRow;
@@ -721,10 +662,17 @@ public class MainActivity extends Activity {
             if (bn == null) bn = r.activityInfo.applicationInfo.loadBanner(pm);
             Drawable custom = loadCover(pkg);
             if (custom != null) bn = custom;
-            View tv = tile(ic, bn, dominant(ic), lbl, pkg.equals(def), () -> launch(pkg),
+            int hue=dominant(ic);
+            View tv = tile(ic, bn, hue, lbl, pkg.equals(def), () -> launch(pkg),
                     () -> appMenu(pkg, lbl));
             tv.setTag(cur == dockRow ? 0 : 1);
-            trackFocus(tv, pkg, dominant(ic));
+            trackFocus(tv, pkg, hue);
+            if(pkg.equals(restorePkg))selected=tv;
+            if(cur==dockRow)tv.setOnKeyListener((v,k,e)->{
+                if(k==android.view.KeyEvent.KEYCODE_DPAD_UP && e.getAction()==android.view.KeyEvent.ACTION_DOWN)
+                    return vista.control.requestFocus();
+                return false;
+            });
             cur.addView(tv);
         }
         for (int i = -1; i < appsRow.getChildCount(); i++) {
@@ -735,7 +683,10 @@ public class MainActivity extends Activity {
             }
         }
         if (apps.isEmpty()) dockRow.addView(text(Tr.t("No hay aplicaciones instaladas"), 16, 0xAAFFFFFF, false));
-        if (dockRow.getChildCount() > 0) dockRow.getChildAt(0).requestFocus();
+        restorePkg=null;
+        final View first=selected!=null?selected:apps.isEmpty()?vista.control:dockRow.getChildAt(0);
+        sv.post(()->{if(first.isAttachedToWindow()){ first.requestFocus(); if(first.getParent()==dockRow)sv.scrollTo(0,0); }});
+
     }
 
     /** Cuando la ficha recibe el foco, el fondo ambiental cambia según la app (pkg == null: lo apaga). */
@@ -883,12 +834,13 @@ public class MainActivity extends Activity {
     android.graphics.Bitmap wallBmp;
 
     android.graphics.drawable.Drawable makeBackdrop() {
-        return Themes.make(getFilesDir(), prefs, wallBmp);
+        return vista.backdrop();
     }
 
     void applyTheme() {
         rootView.setBackground(makeBackdrop());
-        kioskView.setBackground(makeBackdrop());
+        refreshAmbient();
+        kioskView.setBackgroundColor(0xff09111e);
         if (panelRoot != null) { previewing = false; panelRoot.setBackground(makeBackdrop()); }
     }
 
@@ -906,16 +858,20 @@ public class MainActivity extends Activity {
 
     @android.annotation.SuppressLint("ThreadConstraint")
     void saveWallpaper(Intent data) {
-        try (InputStream in = getContentResolver().openInputStream(data.getData())) {
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] buf = new byte[16384]; int n;
-            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-            byte[] raw = bo.toByteArray();
-            BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true;
-            BitmapFactory.decodeByteArray(raw, 0, raw.length, o);
-            BitmapFactory.Options o2 = new BitmapFactory.Options();
-            o2.inSampleSize = Math.max(1, o.outWidth / 1920);
-            Bitmap bm = BitmapFactory.decodeByteArray(raw, 0, raw.length, o2);
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            try (InputStream in = getContentResolver().openInputStream(data.getData())) {
+                BitmapFactory.decodeStream(in,null,o);
+            }
+            o.inSampleSize=1;
+            while(o.outWidth/o.inSampleSize>1920 || o.outHeight/o.inSampleSize>1080)o.inSampleSize*=2;
+            o.inJustDecodeBounds=false;
+            o.inPreferredConfig=Bitmap.Config.RGB_565;
+            Bitmap bm;
+            try (InputStream in = getContentResolver().openInputStream(data.getData())) {
+                bm=BitmapFactory.decodeStream(in,null,o);
+            }
             if (bm == null) throw new IOException(Tr.t("imagen no válida"));
             try (FileOutputStream fo = new FileOutputStream(new File(getFilesDir(), "wallpaper.jpg"))) {
                 bm.compress(Bitmap.CompressFormat.JPEG, 90, fo);
@@ -939,7 +895,7 @@ public class MainActivity extends Activity {
             }
         }
         if (!f.exists()) return null;
-        Bitmap bm = BitmapFactory.decodeFile(f.getAbsolutePath());
+        Bitmap bm=Ambient.sample(f,Math.max(1,dp(TW)),Math.max(1,dp(TH)),false);
         return bm == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), bm);
     }
 
@@ -1065,10 +1021,10 @@ public class MainActivity extends Activity {
         fl.setOnClickListener(v -> d.dismiss());
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(22), dp(20), dp(22), dp(20));
-        box.setBackground(new Glass(dp(26), dp(1.4f), 0xE6203048, 0xE60C1424, false));
-        TextView t = text(title, 22, Color.WHITE, true);
-        t.setPadding(dp(14), 0, dp(14), dp(10));
+        box.setPadding(vista.px(22),vista.px(20),vista.px(22),vista.px(20));
+        box.setBackground(vista.sheet());
+        TextView t = vista.txt(title,28,true);t.setLetterSpacing(-.025f);
+        t.setPadding(vista.px(14),0,vista.px(14),vista.px(10));
         box.addView(t);
         final LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -1078,12 +1034,11 @@ public class MainActivity extends Activity {
         box.addView(sv, new LinearLayout.LayoutParams(-1, -2));
         for (int i = 0; i < items.length; i++) {
             final int idx = i;
-            TextView r = text(items[i], 18, Color.WHITE, true);
-            r.setPadding(dp(16), dp(12), dp(16), dp(12));
+            TextView r=vista.txt(items[i],20,true);r.setMinimumHeight(vista.px(55));vista.style(r,false,false);
+            r.setPadding(vista.px(18),vista.px(7),vista.px(18),vista.px(7));
             r.setFocusable(true); r.setClickable(true); Pointer.hover(r); Pointer.noHighlight(r);
-            Pointer.noHighlight(r);
             r.setOnFocusChangeListener((v, f) -> {
-                v.setBackground(f ? new Glass(dp(14), dp(2.5f), 0x30FFFFFF, 0x18FFFFFF, true) : null);
+                vista.style(v,f,false);
                 if (f) v.requestRectangleOnScreen(new android.graphics.Rect(0, 0, v.getWidth(), v.getHeight()), false);
             });
             r.setOnClickListener(v -> { d.dismiss(); onPick.accept(idx); });
@@ -1094,20 +1049,21 @@ public class MainActivity extends Activity {
                 if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) { col.getChildAt((idx - 1 + n) % n).requestFocus(); return true; }
                 return code == android.view.KeyEvent.KEYCODE_DPAD_LEFT || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
             });
-            col.addView(r, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(-1,-2);cell.topMargin=vista.px(6);col.addView(r,cell);
         }
         int maxH = (int) (getResources().getDisplayMetrics().heightPixels * 0.86f);
-        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(dp(460), -2, Gravity.CENTER);
+        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(vista.px(435), -2, Gravity.CENTER_VERTICAL|Gravity.RIGHT);bp.rightMargin=vista.px(48);
         fl.addView(box, bp);
         box.setMinimumHeight(0);
         d.setContentView(fl);
         if (d.getWindow() != null) {
-            d.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x99000000));
+            d.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x53000815));
             d.getWindow().setLayout(-1, -1);
         }
+        d.getWindow().getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility());
         d.show();
         sv.getLayoutParams().height = -2;
-        sv.post(() -> { if (box.getHeight() > maxH) { sv.getLayoutParams().height = maxH - dp(80); sv.requestLayout(); } });
+        sv.post(() -> { if (box.getHeight() > maxH) { sv.getLayoutParams().height = maxH - vista.px(86); sv.requestLayout(); } });
         if (col.getChildCount() > 0) col.getChildAt(0).requestFocus();
     }
 
@@ -1147,6 +1103,7 @@ public class MainActivity extends Activity {
             buildSystem(); buildApps();
         });
         names.add(Tr.t("Cancelar")); acts.add(() -> { });
+        Collections.swap(names,0,1);Collections.swap(acts,0,1);
         glassMenu(lbl, names.toArray(new String[0]), w -> acts.get(w).run());
     }
 
@@ -1200,7 +1157,7 @@ public class MainActivity extends Activity {
     void previewTheme(String id) {
         if (panelRoot == null) return;
         previewing = true;
-        panelRoot.setBackground(Themes.make(getFilesDir(), prefs, null, id));
+        panelRoot.setBackground(vista.backdrop(id));
     }
 
     void enterFullPreview() {
@@ -1232,8 +1189,9 @@ public class MainActivity extends Activity {
         final boolean wd = prefs.getBoolean("watchdog", true), kk = prefs.getBoolean("kiosk", false);
 
         List<Row> look = new ArrayList<>();
-        String c0 = prefs.getString("theme", "midnight");
+        String c0 = prefs.getString("theme", "vista");
         final String cur = "ocean".equals(c0) ? "ocean_night" : c0;
+        look.add(new Row(Tr.t("Fondo del diseño"),null,()->cur.equals("vista")?"✓":"",()->{prefs.edit().remove("theme").apply();applyTheme();},false,()->previewTheme("vista")));
         for (Themes.Theme th : Themes.ALL) look.add(themeRow(th.id, th.name.replace(Tr.t(" (por defecto)"), ""), cur));
         for (String[] sc : Themes.SCENES) look.add(themeRow(sc[0], sc[1], cur));
         final boolean hasImg = new File(getFilesDir(), "wallpaper.jpg").exists();
@@ -1250,17 +1208,20 @@ public class MainActivity extends Activity {
             }, false));
         }
         final boolean an = prefs.getBoolean("anim", true);
-        look.add(new Row(Tr.t("Animaciones"), Tr.t("Desactívalas para ahorrar recursos"), () -> an ? "ACTIVADAS" : Tr.t("estáticas"),
+        look.add(new Row(Tr.t("Animaciones"), Tr.t("Desactívalas para ahorrar recursos"), () -> an ? Tr.t("Activado") : Tr.t("estáticas"),
             () -> { prefs.edit().putBoolean("anim", !an).apply(); applyTheme(); }, false));
-        final int bl = prefs.getInt("blur", 1);
-        look.add(new Row(Tr.t("Difuminado del fondo"), Tr.t("Más difuminado = fondo más suave y oscuro"), () -> bl == 0 ? "bajo" : bl == 1 ? "medio" : "alto",
+        final boolean weave=prefs.getBoolean("weave",true);
+        look.add(new Row(Tr.t("Tramado suave"),null,()->weave?Tr.t("Activado"):Tr.t("desactivado"),
+            ()->{prefs.edit().putBoolean("weave",!weave).apply();applyTheme();},false));
+        final int bl = prefs.getInt("blur", 0);
+        look.add(new Row(Tr.t("Oscurecer fondo"),null,()->bl==0?"0%":bl==1?"9%":"25%",
             () -> { prefs.edit().putInt("blur", (bl + 1) % 3).apply(); applyTheme(); }, false));
         final int gl = prefs.getInt("glass", 1);
         look.add(new Row(Tr.t("Estilo de cristal"), Tr.t("Simple = más rápido en equipos lentos; Intenso = más brillo y relieve"),
             () -> gl == 0 ? Tr.t("simple") : gl == 1 ? "normal" : Tr.t("intenso"),
             () -> { prefs.edit().putInt("glass", (gl + 1) % 3).apply(); Glass.init(prefs); recreate(); }, false));
         final int us = prefs.getInt("uiScale", 0);
-        look.add(new Row(Tr.t("Tamaño de la interfaz"), Tr.t("Más grande = menos fichas por fila. Automático ajusta a unas 5 por fila"),
+        look.add(new Row(Tr.t("Tamaño de la interfaz"), Tr.t("Ajusta los textos y controles. Elige las columnas en el centro de control."),
             () -> us == 0 ? Tr.t("automático") : us + " %",
             () -> {
                 int i = 0; for (int k = 0; k < UI_SCALES.length; k++) if (UI_SCALES[k] == us) i = k;
@@ -1366,21 +1327,21 @@ public class MainActivity extends Activity {
         root.setBackground(makeBackdrop());
         panelRoot = root;
 
-        TextView title = text(Tr.t("Opciones"), 28, Color.WHITE, true);
+        TextView title=vista.txt(Tr.t("Ajustes de Dockly Home"),34,true);title.setLetterSpacing(-.025f);title.setShadowLayer(dp(6),0,1,0x66000000);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-        tp.setMargins(dp(48), dp(26), 0, 0);
+        tp.setMargins(vista.px(56), vista.px(30), 0, 0);
         root.addView(title, tp);
         panelTitle = title;
-        TextView ver = text("Dockly Home " + BuildConfig.VERSION_NAME, 13, 0x99FFFFFF, false);
+        TextView ver = vista.txt("Dockly Home  ·  " + BuildConfig.VERSION_NAME,17,false);
         FrameLayout.LayoutParams vp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        vp.setMargins(0, dp(38), dp(48), 0);
+        vp.setMargins(0,vista.px(44),vista.px(55),0);
         root.addView(ver, vp);
         panelVer = ver;
 
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.HORIZONTAL);
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-1, -1);
-        bp.setMargins(dp(48), dp(84), dp(48), dp(36));
+        bp.setMargins(vista.px(48),vista.px(96),vista.px(48),vista.px(50));
         root.addView(body, bp);
         panelBody = body;
         panelHint = text(Tr.t("Mantén OK sobre un tema para verlo a pantalla completa"), 13, 0xAAFFFFFF, false);
@@ -1395,21 +1356,22 @@ public class MainActivity extends Activity {
 
         panelCats = new LinearLayout(this);
         panelCats.setOrientation(LinearLayout.VERTICAL);
-        panelCats.setPadding(dp(12), dp(12), dp(12), dp(12));
+        panelCats.setPadding(vista.px(12),vista.px(12),vista.px(12),vista.px(12));
         ScrollView cs = new ScrollView(this);
         cs.setVerticalScrollBarEnabled(false);
         cs.addView(panelCats, new ScrollView.LayoutParams(-1, -2));
-        cs.setBackground(new Glass(dp(26), dp(1.2f), 0x2AB4D2FF, 0x0C9BBCFF, false));
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(250), -2);
+        cs.setBackground(vista.sheet());
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(vista.px(322), -2);
         body.addView(cs, cl);
 
         ScrollView sc = new ScrollView(this);
+        sc.setVerticalScrollBarEnabled(false);
         sc.setFillViewport(false);
         panelItems = new LinearLayout(this);
         panelItems.setOrientation(LinearLayout.VERTICAL);
         panelItems.setPadding(dp(12), dp(12), dp(12), dp(12));
         sc.addView(panelItems, new ScrollView.LayoutParams(-1, -2));
-        sc.setBackground(new Glass(dp(26), dp(1.2f), 0x2AB4D2FF, 0x0C9BBCFF, false));
+        sc.setBackground(vista.sheet());
         LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(0, -1, 1f);
         il.setMargins(dp(18), 0, 0, 0);
         body.addView(sc, il);
@@ -1420,10 +1382,10 @@ public class MainActivity extends Activity {
             if (ev.getAction() == android.view.KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && android.os.SystemClock.uptimeMillis() - fullSince > 400) exitFullPreview();
             return true;                                   // mientras dura la vista completa, ninguna tecla llega al panel
         });
-        panelDlg.setOnDismissListener(d -> { h.removeCallbacks(endFull); fullPreview = false; panelDlg = null; panelRoot = null; panelCats = null; panelItems = null; });
+        panelDlg.setOnDismissListener(d -> { h.removeCallbacks(endFull); fullPreview = false; panelDlg = null; panelRoot = null; panelCats = null; panelItems = null; panelBody=null;panelTitle=null;panelHint=null;panelFullHint=null;panelVer=null; });
         pcSel = 0;
         refreshPanel(-1);
-        panelDlg.show();
+        panelDlg.getWindow().getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility());panelDlg.show();
         if (panelDlg.getWindow() != null) panelDlg.getWindow().setLayout(-1, -1);
         if (panelCats.getChildCount() > 0) panelCats.getChildAt(0).requestFocus();
     }
@@ -1442,23 +1404,22 @@ public class MainActivity extends Activity {
         panelCats.removeAllViews();
         for (int i = 0; i < pcNames.size(); i++) {
             final int ci = i;
-            TextView tv = text(pcNames.get(i), 18, Color.WHITE, true);
+            TextView tv=vista.txt(pcNames.get(i),20,true);tv.setMinimumHeight(vista.px(58));
             tv.setPadding(dp(18), dp(12), dp(18), dp(12));
             tv.setFocusable(true); tv.setClickable(true); Pointer.hover(tv);
-            tv.setBackground(i == pcSel ? new Glass(dp(14), dp(1f), 0x22FFFFFF, 0x10FFFFFF, false) : null);
+            vista.style(tv,false,i==pcSel);
             Pointer.noHighlight(tv);
             tv.setOnFocusChangeListener((v, f) -> {
                 if (f) v.requestRectangleOnScreen(new android.graphics.Rect(0, 0, v.getWidth(), v.getHeight()), false);
-                if (f && panelRebuilding) v.setBackground(new Glass(dp(14), dp(2.5f), 0x30FFFFFF, 0x18FFFFFF, true));
-                else if (f) { restoreBackdrop(); pcSel = ci; styleCats(); fillItems(); v.setBackground(new Glass(dp(14), dp(2.5f), 0x30FFFFFF, 0x18FFFFFF, true)); }
-                else v.setBackground(ci == pcSel ? new Glass(dp(14), dp(1f), 0x22FFFFFF, 0x10FFFFFF, false) : null);
+                if(f&&!panelRebuilding){restoreBackdrop();pcSel=ci;styleCats();fillItems();}
+                vista.style(v,f,ci==pcSel);
             });
             tv.setOnClickListener(v -> {
                 if (pcSel != ci) { restoreBackdrop(); pcSel = ci; styleCats(); fillItems(); }   // con mouse el clic también elige la categoría
                 if (panelItems.getChildCount() > 0) panelItems.getChildAt(0).requestFocus();
             });
             tv.setOnKeyListener((v, code, ev) -> navPanel(panelCats, v, code, ev, true));
-            panelCats.addView(tv, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(-1,-2);item.setMargins(0,vista.px(3),0,vista.px(3));panelCats.addView(tv,item);
         }
         fillItems();
         if (rowIdx >= 0 && rowIdx < panelItems.getChildCount()) panelItems.getChildAt(rowIdx).requestFocus();
@@ -1488,7 +1449,7 @@ public class MainActivity extends Activity {
     void styleCats() {
         for (int i = 0; i < panelCats.getChildCount(); i++) {
             View v = panelCats.getChildAt(i);
-            if (!v.hasFocus()) v.setBackground(i == pcSel ? new Glass(dp(14), dp(1f), 0x22FFFFFF, 0x10FFFFFF, false) : null);
+            if (!v.hasFocus()) vista.style(v,false,i==pcSel);
         }
     }
 
@@ -1506,9 +1467,9 @@ public class MainActivity extends Activity {
             row.setPadding(dp(18), dp(12), dp(18), dp(12));
             LinearLayout left = new LinearLayout(this);
             left.setOrientation(LinearLayout.VERTICAL);
-            left.addView(text(r.label, 18, Color.WHITE, true));
+            TextView line=vista.txt(r.label,20,true);line.setSingleLine(false);left.addView(line);row.setMinimumHeight(vista.px(57));
             if (r.desc != null && !r.desc.isEmpty()) {
-                TextView d2 = text(r.desc, 13, 0xAAFFFFFF, false);
+                TextView d2 = text(r.desc, 15, 0xC0FFFFFF, false);
                 left.addView(d2);
             }
             row.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -1518,11 +1479,11 @@ public class MainActivity extends Activity {
                 vt.setPadding(dp(16), 0, 0, 0);
                 row.addView(vt);
             }
-            row.setFocusable(true); row.setClickable(true); Pointer.hover(row);
+            vista.style(row,false,false);row.setFocusable(true); row.setClickable(true); Pointer.hover(row);
             Pointer.noHighlight(row);
             row.setOnFocusChangeListener((v, f) -> {
                 if (f) v.requestRectangleOnScreen(new android.graphics.Rect(0, -dp(24), v.getWidth(), v.getHeight() + dp(24)), false);
-                v.setBackground(f ? new Glass(dp(14), dp(2.5f), 0x30FFFFFF, 0x18FFFFFF, true) : null);
+                vista.style(v,f,false);
                 if (f) { if (r.onFocus != null) r.onFocus.run(); else restoreBackdrop(); }
             });
             row.setOnClickListener(v -> {
@@ -1548,9 +1509,8 @@ public class MainActivity extends Activity {
             if (nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
                 col = nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? 0xFF30D158 : 0xFFFFB020;   // verde / ámbar
         } catch (Exception ignored) { }
-        GradientDrawable g = new GradientDrawable();
-        g.setShape(GradientDrawable.OVAL); g.setColor(col); g.setStroke(dp(1), 0xAA000000);
-        if (netDot != null) netDot.setBackground(g);
+
+        if (vista.connection!=null) {vista.connection.setAlpha(col==0xFFE5484D?0.42f:1f);vista.connection.setContentDescription(col==0xFF30D158?Tr.t("Con internet"):Tr.t("Sin internet"));}
     }
 
     void networkInfo() {
@@ -1617,6 +1577,7 @@ public class MainActivity extends Activity {
 
     /** Cualquier tecla o toque: cancela la cuenta atrás y reinicia el temporizador de inactividad. */
     void onUserInput() {
+        if(rootView.getBackground() instanceof Landscape)((Landscape)rootView.getBackground()).wake();
         if (autoPkg() == null) { disarm(); return; }
         if (kioskLocked()) { arm(HOLD_KIOSK_MS); return; }          // da tiempo a completar Atrás ×10
         notice.setText("");
@@ -1644,10 +1605,14 @@ public class MainActivity extends Activity {
         super.onResume();
         if (panelDlg != null && panelDlg.isShowing()) refreshPanel(-1);
         hideBars();
-        List<ResolveInfo> now = queryApps();
-        StringBuilder sg = new StringBuilder();
-        for (ResolveInfo r0 : now) sg.append(r0.activityInfo.packageName).append('|');
-        if (lastCount != now.size() || !sg.toString().equals(lastOrder)) buildApps();
+        if(rootView.getBackground() instanceof Landscape)((Landscape)rootView.getBackground()).wake();
+        if(lastCount>=0){
+            List<ResolveInfo> now = queryApps();
+            StringBuilder sg = new StringBuilder();
+            for (ResolveInfo r0 : now) sg.append(r0.activityInfo.packageName).append('|');
+            if (lastCount != now.size() || !sg.toString().equals(lastOrder)) buildApps();
+            else refreshAmbient();
+        }
         h.removeCallbacks(netPoll); netPoll.run();
         applyKiosk();
         if (relaunch == null && !askingDefault && autoPkg() != null) {
@@ -1658,11 +1623,26 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        ambient.pause();
+        if(rootView.getBackground() instanceof Landscape)((Landscape)rootView.getBackground()).pause();
+        if(panelRoot!=null && panelRoot.getBackground() instanceof Landscape)((Landscape)panelRoot.getBackground()).pause();
         disarm();                          // mientras otra app está al frente no hay vigilancia
         h.removeCallbacks(netPoll);
     }
 
+    @Override protected void onDestroy(){
+        h.removeCallbacksAndMessages(null);
+        ambient.dispose();
+        super.onDestroy();
+    }
     void handleBack() {
+        if(!kioskLocked()){
+            if(vista.control.hasFocus() && vista.last!=null && vista.last.isAttachedToWindow()){vista.last.requestFocus();return;}
+            if(sv.getScrollY()>0 && dockRow.getChildCount()>0){dockRow.getChildAt(0).requestFocus();sv.smoothScrollTo(0,0);return;}
+            if(!isDefaultHome()) finish();
+            return;
+        }
+
         long t = android.os.SystemClock.uptimeMillis();
         if (t - lastBack > KIOSK_WINDOW_MS) backTaps = 0;
         lastBack = t; backTaps++;

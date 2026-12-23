@@ -1,17 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Solo versión directa (GitHub): autoactualización. Google Play no la permite. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Solo directa: permite activar el servicio de botones flotantes sin la pantalla de Accesibilidad (se concede por adb) -->
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <application>
         <activity android:name=".UpdateActivity" android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
-        <!-- Solo versión directa: botones flotantes Atrás/Inicio/Recientes/volumen (accesibilidad). Google Play no lo admite. -->
-        <service android:name=".NavService" android:exported="true"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/nav_service" />
-        </service>
     </application>
 </manifest>

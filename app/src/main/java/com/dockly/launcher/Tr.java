@@ -13,10 +13,21 @@ final class Tr {
 
     // { español, inglés, portugués (Brasil) }
     private static final String[][] ROWS = {
+    {"Centro de control","Control Center","Central de controle"},
+    {"Diseño","Layout","Layout"},
+    {"Apps por fila","Apps per row","Apps por linha"},
+    {"Ajustes de Dockly Home","Dockly Home settings","Ajustes do Dockly Home"},
+    {"Ajustes de Android TV","Android TV settings","Configurações do Android TV"},
+    {"Fondo del diseño","Layout wallpaper","Fundo do layout"},
+    {"Tramado suave","Soft texture","Textura suave"},
+    {"Oscurecer fondo","Dim wallpaper","Escurecer fundo"},
+    {"Todas las apps","All apps","Todos os apps"},
+    {"Medianoche","Midnight","Meia-noite"},
+    {"Activado","On","Ativado"},
     {"Juegos", "Games", "Jogos"},
     {"Botones flotantes", "Floating buttons", "Botões flutuantes"},
     {"Tamaño de la interfaz", "Interface size", "Tamanho da interface"},
-    {"Más grande = menos fichas por fila. Automático ajusta a unas 5 por fila", "Bigger = fewer tiles per row. Automatic aims for about 5 per row", "Maior = menos blocos por linha. Automático ajusta para cerca de 5 por linha"},
+    {"Ajusta los textos y controles. Elige las columnas en el centro de control.", "Adjust text and controls. Choose columns in Control Center.", "Ajuste textos e controles. Escolha as colunas na central de controle."},
     {"automático", "automatic", "automático"},
     {"Si Accesibilidad no se abre en tu equipo, o el sistema cierra el servicio al abrir otras apps, ejecuta esto una vez por adb y vuelve a pulsar la opción:", "If Accessibility does not open on your device, or the system closes the service when you open other apps, run this once via adb and tap the option again:", "Se Acessibilidade não abrir no seu aparelho, ou o sistema fechar o serviço ao abrir outros apps, execute isto uma vez por adb e toque na opção novamente:"},
     {"Punto en el borde y gestos desde la derecha o abajo: Atrás, Inicio, Recientes y volumen sobre cualquier app", "Edge dot and swipes from the right or bottom: Back, Home, Recents and volume over any app", "Ponto na borda e gestos pela direita ou por baixo: Voltar, Início, Recentes e volume sobre qualquer app"},

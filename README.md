@@ -1,8 +1,13 @@
 # Dockly Home
 
-Launcher ligero para Android TV / Google TV con diseño de **cristal** (estilo Liquid Glass): fichas 16:9, orden por uso, fondos que cambian según la app enfocada, modo kiosco y app de inicio con vigilante. Solo launcher: sin juegos, video, TV ni biblioteca. APK de menos de 1 MB.
+Launcher ligero para Android TV / Google TV con diseño de **cristal** (estilo Liquid Glass): fichas 16:9, orden por uso, fondos que cambian según la app enfocada, modo kiosco y app de inicio con vigilante. Solo launcher: sin juegos, video, TV ni biblioteca. La pantalla principal usa vistas nativas de Android.
 
 Es la versión «solo launcher» de [Dockly Launcher](https://github.com/ryzyder/Dockly-Launcher).
+
+## Interfaz
+- Pulsa arriba desde la primera fila y OK para abrir el centro de control. Elige entre Lago, Bruma y Mosaico y configura cinco, seis o siete apps por fila.
+- Mantén OK sobre una app para ver sus acciones.
+- En Apariencia puedes elegir un fondo, activar la textura y ajustar la intensidad. Los reflejos de las escenas animadas se detienen tras 25 segundos sin interacción y al pausar el inicio.
 
 ## Funciones
 - **Inicio:** apps instaladas ordenadas por uso; fijar, mover, ocultar, carátula propia y eliminar o borrar datos (pulsación larga sobre una ficha).
@@ -29,7 +34,7 @@ gradle assemblePlayRelease       # Google Play
 ```
 
 ## Fondos de películas (TMDB)
-Opcional y desactivado por defecto. Cada usuario crea su clave gratuita en themoviedb.org (uso personal) y la pone en *Opciones → Fondo por app*. 
+Opcional y desactivado por defecto. Cada usuario crea su clave gratuita en themoviedb.org (uso personal) y la pone en *Opciones → Fondo por app*.
 *This product uses the TMDB API but is not endorsed or certified by TMDB. Watch provider data: JustWatch.*
 
 ## Licencia
