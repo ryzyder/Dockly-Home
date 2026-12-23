@@ -39,7 +39,7 @@ public class NavService extends AccessibilityService {
 
     final SharedPreferences.OnSharedPreferenceChangeListener prefListener = (p, key) -> {
         if (PREF.equals(key)) {
-            if (p.getBoolean(PREF, false)) showHandles(); else { removeAll(); disableSelf(); }
+            if (p.getBoolean(PREF, false)) { showHandles(); keepAlive(); } else { removeAll(); stopForeground(true); disableSelf(); }
         }
     };
 
@@ -49,7 +49,24 @@ public class NavService extends AccessibilityService {
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         SharedPreferences prefs = getSharedPreferences("launcher", MODE_PRIVATE);
         prefs.registerOnSharedPreferenceChangeListener(prefListener);
-        if (prefs.getBoolean(PREF, false)) showHandles();
+        if (prefs.getBoolean(PREF, false)) { showHandles(); keepAlive(); }
+    }
+
+    /** En equipos con poca RAM (TV box de 1 GB) el sistema mata el proceso al abrir otra app y su gestor de
+     *  segundo plano no deja relanzar el servicio. Un aviso mínimo en primer plano evita que lo maten. */
+    void keepAlive() {
+        try {
+            android.app.Notification.Builder b;
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                nm.createNotificationChannel(new android.app.NotificationChannel("nav", "Botones flotantes", android.app.NotificationManager.IMPORTANCE_MIN));
+                b = new android.app.Notification.Builder(this, "nav");
+            } else {
+                b = new android.app.Notification.Builder(this).setPriority(android.app.Notification.PRIORITY_MIN);
+            }
+            b.setSmallIcon(getApplicationInfo().icon).setContentTitle("Dockly Home").setContentText("Botones flotantes activos").setOngoing(true);
+            startForeground(4711, b.build());
+        } catch (Exception ignored) { }
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
