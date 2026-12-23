@@ -5,5 +5,11 @@
     <application>
         <activity android:name=".UpdateActivity" android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
+        <!-- Solo versión directa: botones flotantes Atrás/Inicio/Recientes/volumen (accesibilidad). Google Play no lo admite. -->
+        <service android:name=".NavService" android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/nav_service" />
+        </service>
     </application>
 </manifest>

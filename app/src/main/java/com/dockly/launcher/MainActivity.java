@@ -1272,6 +1272,11 @@ public class MainActivity extends Activity {
                 if (!kk) Toast.makeText(this, Tr.t("Kiosco activo. Se bloqueará tras 1 min sin uso. Para abrir el menú: Atrás ×10"), Toast.LENGTH_LONG).show();
             }
         }, false));
+        if (BuildConfig.NAV_OVERLAY) {
+            final boolean nv = prefs.getBoolean("navFloat", false) && navServiceEnabled();
+            home.add(new Row(Tr.t("Botones flotantes"), Tr.t("Punto en el borde y gestos desde la derecha o abajo: Atrás, Inicio, Recientes y volumen sobre cualquier app"),
+                () -> nv ? "ACTIVADO" : "desactivado", () -> toggleNavFloat(nv), false));
+        }
         addCat(Tr.t("Inicio y kiosco"), home);
 
         List<Row> apps = new ArrayList<>();
@@ -1289,6 +1294,24 @@ public class MainActivity extends Activity {
             () -> start(new Intent(this, UpdateActivity.class)), true));
         addCat(Tr.t("Actualizaciones"), upd);
 
+    }
+
+    // ---------- botones flotantes Atrás/Inicio/Recientes/volumen (solo versión directa) ----------
+    boolean navServiceEnabled() {
+        String en = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return en != null && en.contains(getPackageName() + "/" + getPackageName() + ".NavService");
+    }
+
+    void toggleNavFloat(boolean on) {
+        if (on) { prefs.edit().putBoolean("navFloat", false).apply(); optionsMenu(); return; }
+        if (navServiceEnabled()) { prefs.edit().putBoolean("navFloat", true).apply(); optionsMenu(); return; }
+        new AlertDialog.Builder(this).setTitle(Tr.t("Botones flotantes"))
+            .setMessage(Tr.t("Para equipos sin botones de Atrás e Inicio. Activa el servicio de accesibilidad «Dockly Home» y verás un punto en el borde derecho; tócalo o desliza desde el borde derecho o inferior para abrir los botones. No lee ni guarda lo que hay en pantalla."))
+            .setPositiveButton(Tr.t("Continuar"), (dd, w) -> {
+                prefs.edit().putBoolean("navFloat", true).apply();
+                try { start(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception ignored) { }
+            })
+            .setNegativeButton(Tr.t("Cancelar"), null).show();
     }
 
     void optionsMenu() {

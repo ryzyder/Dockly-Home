@@ -14,6 +14,9 @@ final class Tr {
     // { español, inglés, portugués (Brasil) }
     private static final String[][] ROWS = {
     {"Juegos", "Games", "Jogos"},
+    {"Botones flotantes", "Floating buttons", "Botões flutuantes"},
+    {"Punto en el borde y gestos desde la derecha o abajo: Atrás, Inicio, Recientes y volumen sobre cualquier app", "Edge dot and swipes from the right or bottom: Back, Home, Recents and volume over any app", "Ponto na borda e gestos pela direita ou por baixo: Voltar, Início, Recentes e volume sobre qualquer app"},
+    {"Para equipos sin botones de Atrás e Inicio. Activa el servicio de accesibilidad «Dockly Home» y verás un punto en el borde derecho; tócalo o desliza desde el borde derecho o inferior para abrir los botones. No lee ni guarda lo que hay en pantalla.", "For devices without Back and Home buttons. Turn on the «Dockly Home» accessibility service and a dot appears on the right edge; tap it or swipe in from the right or bottom edge to open the buttons. It does not read or store what is on screen.", "Para aparelhos sem botões Voltar e Início. Ative o serviço de acessibilidade «Dockly Home» e um ponto aparecerá na borda direita; toque nele ou deslize pela borda direita ou inferior para abrir os botões. Não lê nem guarda o que está na tela."},
     {"+ Carpeta", "+ Folder", "+ Pasta"},
     {"Descargar todo", "Download all", "Baixar tudo"},
     {"Escanear", "Scan", "Escanear"},
