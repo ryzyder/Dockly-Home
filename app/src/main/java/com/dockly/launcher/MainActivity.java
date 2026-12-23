@@ -1299,14 +1299,35 @@ public class MainActivity extends Activity {
     // ---------- botones flotantes Atrás/Inicio/Recientes/volumen (solo versión directa) ----------
     boolean navServiceEnabled() {
         String en = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        return en != null && en.contains(getPackageName() + "/" + getPackageName() + ".NavService");
+        return en != null && en.contains(getPackageName() + "/com.dockly.launcher.NavService");
+    }
+
+    boolean canWriteSecure() {
+        return checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Con el permiso dado una vez por adb, la app activa su propio servicio (algunas TV box rompen la pantalla
+     *  de Accesibilidad y borran el ajuste al instalar apps). */
+    boolean enableNavService() {
+        if (navServiceEnabled()) return true;
+        if (!canWriteSecure()) return false;
+        try {
+            String me = getPackageName() + "/com.dockly.launcher.NavService";
+            String en = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            Settings.Secure.putString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                (en == null || en.isEmpty()) ? me : en + ":" + me);
+            Settings.Secure.putInt(getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+            return true;
+        } catch (Exception e) { return false; }
     }
 
     void toggleNavFloat(boolean on) {
         if (on) { prefs.edit().putBoolean("navFloat", false).apply(); optionsMenu(); return; }
-        if (navServiceEnabled()) { prefs.edit().putBoolean("navFloat", true).apply(); optionsMenu(); return; }
+        if (navServiceEnabled() || enableNavService()) { prefs.edit().putBoolean("navFloat", true).apply(); optionsMenu(); return; }
         new AlertDialog.Builder(this).setTitle(Tr.t("Botones flotantes"))
-            .setMessage(Tr.t("Para equipos sin botones de Atrás e Inicio. Activa el servicio de accesibilidad «Dockly Home» y verás un punto en el borde derecho; tócalo o desliza desde el borde derecho o inferior para abrir los botones. No lee ni guarda lo que hay en pantalla."))
+            .setMessage(Tr.t("Para equipos sin botones de Atrás e Inicio. Activa el servicio de accesibilidad «Dockly Home» y verás un punto en el borde derecho; tócalo o desliza desde el borde derecho o inferior para abrir los botones. No lee ni guarda lo que hay en pantalla.")
+                + "\n\n" + Tr.t("Si Accesibilidad no se abre en tu equipo, da este permiso una vez por adb y vuelve a pulsar la opción:")
+                + "\nadb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS")
             .setPositiveButton(Tr.t("Continuar"), (dd, w) -> {
                 prefs.edit().putBoolean("navFloat", true).apply();
                 try { start(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception ignored) { }
@@ -1595,6 +1616,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onResume() {
+        if (BuildConfig.NAV_OVERLAY && prefs.getBoolean("navFloat", false)) enableNavService();
         super.onResume();
         if (panelDlg != null && panelDlg.isShowing()) refreshPanel(-1);
         hideBars();

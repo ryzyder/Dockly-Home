@@ -78,9 +78,11 @@ public class NavService extends AccessibilityService {
         dot = new View(this) {
             final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas c) {
-                p.setStyle(Paint.Style.FILL); p.setColor(0x66000000);
+                p.setStyle(Paint.Style.FILL); p.setColor(0x99000000);
                 c.drawCircle(getWidth() - dp(14), getHeight() / 2f, dp(10), p);
-                p.setColor(0xCCFFFFFF);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.5f)); p.setColor(0xAAFFFFFF);
+                c.drawCircle(getWidth() - dp(14), getHeight() / 2f, dp(10), p);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xEEFFFFFF);
                 c.drawCircle(getWidth() - dp(14), getHeight() / 2f, dp(6), p);
             }
             @Override public boolean onTouchEvent(MotionEvent e) {

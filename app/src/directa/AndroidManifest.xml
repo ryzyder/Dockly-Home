@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Solo versión directa (GitHub): autoactualización. Google Play no la permite. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Solo directa: permite activar el servicio de botones flotantes sin la pantalla de Accesibilidad (se concede por adb) -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <application>
         <activity android:name=".UpdateActivity" android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
